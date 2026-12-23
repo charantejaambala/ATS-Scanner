@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart ATS — AI Resume Scanner & Applicant Tracking System</title>
+  <meta name="description"
+    content="AI-powered resume scanner that evaluates resumes against job descriptions, provides ATS scores, keyword analysis, improvement suggestions, and learning resources." />
+  <link rel="stylesheet" href="style.css" />
+  <!-- PDF.js for PDF parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js for DOCX parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+</head>
+
+<body>
+
+  <!-- ========== LOADING OVERLAY ========== -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <p class="loading-text" id="loadingText">Analyzing your resume with AI…</p>
+  </div>
+
+  <!-- ========== TOAST CONTAINER ========== -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ========== SVG DEFS (Score gradient) ========== -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="scoreGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#10b981" />
+        <stop offset="50%" stop-color="#059669" />
+        <stop offset="100%" stop-color="#15803d" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- ================================================================
+       LANDING PAGE
+       ================================================================ -->
+  <section id="landing-page">
+    <div class="landing-logo">🧠</div>
+    <h1 class="landing-title">
+      <span class="text-gradient">Smart ATS</span><br />AI Resume Scanner
+    </h1>
+    <p class="landing-subtitle">
+      Evaluate your resume against any job description with AI-powered scoring,
+      keyword analysis, and personalized improvement suggestions.
+    </p>
+
+    <div class="role-selector">
+      <!-- Student / User card -->
+      <div class="role-card" id="roleStudent" onclick="selectRole('student')">
+        <span class="role-icon">🎓</span>
+        <h2 class="role-title">Student / Job Seeker</h2>
+        <p class="role-desc">Upload your resume, get an ATS score, keyword analysis, and AI-powered improvement tips.
+        </p>
+      </div>
+      <!-- HR card -->
+      <div class="role-card" id="roleHR" onclick="selectRole('hr')">
+        <span class="role-icon">💼</span>
+        <h2 class="role-title">HR / Recruiter</h2>
+        <p class="role-desc">Post job requirements, track applicants, sort & filter candidates by AI-generated scores.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       AUTH PAGE (Login / Sign Up)
+       ================================================================ -->
+  <section id="auth-page" style="display:none;">
+    <div class="auth-wrapper">
+      <div class="auth-card card">
+        <!-- Back button -->
+        <button class="btn-icon auth-back" onclick="goHome()" title="Back to role selection">←</button>
+
+        <!-- Header -->
+        <div class="auth-header">
+          <span class="auth-icon" id="authRoleIcon">🎓</span>
+          <h2 class="auth-title" id="authTitle">Student Login</h2>
+          <p class="auth-subtitle" id="authSubtitle">Sign in to access your Resume Scanner</p>
+        </div>
+
+        <!-- Tab toggle: Login / Sign Up -->
+        <div class="tabs auth-tabs">
+          <button class="tab-btn active" id="authLoginTab" onclick="switchAuthTab('login')">Login</button>
+          <button class="tab-btn" id="authSignupTab" onclick="switchAuthTab('signup')">Sign Up</button>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label" for="loginUsername">Username</label>
+            <input type="text" class="form-input" id="loginUsername" placeholder="Enter your username" required
+              autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Password</label>
+            <div class="password-wrapper">
+              <input type="password" class="form-input" id="loginPassword" placeholder="Enter your password" required
+                autocomplete="current-password" />
+              <button type="button" class="password-toggle"
+                onclick="togglePasswordVisibility('loginPassword', this)">👁️</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg"
+            style="width:100%; justify-content:center; margin-top:8px;">
+            🔓 Login
+          </button>
+        </form>
+
+        <!-- SIGNUP FORM -->
+        <form id="signupForm" style="display:none;" onsubmit="handleSignup(event)">
+          <div class="form-group">
+            <label class="form-label" for="signupFullname">Full Name</label>
+            <input type="text" class="form-input" id="signupFullname" placeholder="Your full name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupEmail">Email</label>
+            <input type="email" class="form-input" id="signupEmail" placeholder="you@example.com" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupUsername">Username</label>
+            <input type="text" class="form-input" id="signupUsername" placeholder="Choose a username" required
+              autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupPassword">Password</label>
+            <div class="password-wrapper">
+              <input type="password" class="form-input" id="signupPassword"
+                placeholder="Create a password (min 6 chars)" required minlength="6" autocomplete="new-password" />
+              <button type="button" class="password-toggle"
+                onclick="togglePasswordVisibility('signupPassword', this)">👁️</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="signupConfirm">Confirm Password</label>
+            <div class="password-wrapper">
+              <input type="password" class="form-input" id="signupConfirm" placeholder="Re-enter password" required
+                minlength="6" autocomplete="new-password" />
+              <button type="button" class="password-toggle"
+                onclick="togglePasswordVisibility('signupConfirm', this)">👁️</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg"
+            style="width:100%; justify-content:center; margin-top:8px;">
+            ✨ Create Account
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ================================================================
+       STUDENT PAGE
+       ================================================================ -->
+  <section id="student-page">
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="navbar-inner">
+        <div class="navbar-brand" onclick="goHome()">
+          <span>🧠</span> Smart ATS
+        </div>
+        <div class="navbar-actions">
+          <span class="badge-role badge-student">Student</span>
+          <button class="btn-icon" onclick="goHome()" title="Home">🏠</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container">
+      <div class="page-header">
+        <h1 class="page-title">📄 Resume Scanner</h1>
+        <p class="page-desc">Upload your resume, select a job role, and get an AI-powered ATS evaluation.</p>
+      </div>
+
+      <!-- Top Section: Upload + Job Role -->
+      <div class="two-col">
+        <!-- Upload -->
+        <div class="card">
+          <div class="section-heading">
+            <span class="icon">📤</span>
+            <h3>Upload Resume</h3>
+          </div>
+          <div class="upload-zone" id="uploadZone">
+            <span class="upload-icon">📎</span>
+            <p class="upload-text">Drag & drop your resume here</p>
+            <p class="upload-hint">or click to browse • PDF, DOCX, TXT supported</p>
+            <input type="file" class="upload-file-input" id="resumeFileInput" accept=".pdf,.docx,.doc,.txt" />
+          </div>
+          <div id="filePreview" class="hidden">
+            <div class="file-preview">
+              <span>📄</span>
+              <span class="file-name" id="fileName"></span>
+              <span class="file-size" id="fileSize"></span>
+              <button class="remove-file" onclick="removeFile()">✕</button>
+            </div>
+          </div>
+          <!-- OR paste text -->
+          <div style="text-align:center; color:var(--text-muted); margin: 16px 0 8px; font-size: 0.85rem;">— or paste
+            resume text —</div>
+          <textarea class="form-textarea" id="resumeTextInput" placeholder="Paste your resume text here…"
+            rows="5"></textarea>
+        </div>
+
+        <!-- Job Role Selection -->
+        <div class="card">
+          <div class="section-heading">
+            <span class="icon">🎯</span>
+            <h3>Job Role & Description</h3>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="jobRoleSelect">Select Job Role</label>
+            <select class="form-select" id="jobRoleSelect" onchange="handleJobRoleChange()">
+              <option value="">— Choose a role —</option>
+              <option value="Software Engineer">Software Engineer</option>
+              <option value="Frontend Developer">Frontend Developer</option>
+              <option value="Backend Developer">Backend Developer</option>
+              <option value="Full Stack Developer">Full Stack Developer</option>
+              <option value="Data Scientist">Data Scientist</option>
+              <option value="Data Analyst">Data Analyst</option>
+              <option value="Machine Learning Engineer">Machine Learning Engineer</option>
+              <option value="DevOps Engineer">DevOps Engineer</option>
+              <option value="Cloud Engineer">Cloud Engineer</option>
+              <option value="Cybersecurity Analyst">Cybersecurity Analyst</option>
+              <option value="UI/UX Designer">UI/UX Designer</option>
+              <option value="Product Manager">Product Manager</option>
+              <option value="Project Manager">Project Manager</option>
+              <option value="Business Analyst">Business Analyst</option>
+              <option value="Digital Marketing">Digital Marketing</option>
+              <option value="Content Writer">Content Writer</option>
+              <option value="Graphic Designer">Graphic Designer</option>
+              <option value="Mobile App Developer">Mobile App Developer</option>
+              <option value="QA / Test Engineer">QA / Test Engineer</option>
+              <option value="Database Administrator">Database Administrator</option>
+              <option value="System Administrator">System Administrator</option>
+              <option value="Network Engineer">Network Engineer</option>
+              <option value="AI Engineer">AI Engineer</option>
+              <option value="Blockchain Developer">Blockchain Developer</option>
+              <option value="custom">✏️ Custom Role…</option>
+            </select>
+          </div>
+          <div class="form-group hidden" id="customRoleGroup">
+            <label class="form-label" for="customRoleInput">Custom Role Title</label>
+            <input type="text" class="form-input" id="customRoleInput" placeholder="e.g. Embedded Systems Engineer" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="jobDescInput">Job Description (optional — improves accuracy)</label>
+            <textarea class="form-textarea" id="jobDescInput"
+              placeholder="Paste the job description here for a more tailored analysis…" rows="6"></textarea>
+          </div>
+          <button class="btn btn-primary btn-lg" id="analyzeBtn" style="width:100%; justify-content:center;"
+            onclick="analyzeResume()">
+            🔍 Analyze Resume
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== RESULTS SECTION ===== -->
+      <div class="score-section" id="resultsSection">
+        <div class="two-col">
+          <!-- Left: Score + Keywords -->
+          <div>
+            <!-- Score Gauge -->
+            <div class="card" id="scoreCard">
+              <div class="section-heading">
+                <span class="icon">📊</span>
+                <h3>ATS Compatibility Score</h3>
+              </div>
+              <div class="score-gauge-wrapper">
+                <div class="score-gauge">
+                  <svg viewBox="0 0 180 180">
+                    <circle class="track" cx="90" cy="90" r="80" />
+                    <circle class="fill" id="scoreFill" cx="90" cy="90" r="80" />
+                  </svg>
+                  <div class="score-value">
+                    <span class="score-number" id="scoreNumber">0</span>
+                    <span class="score-label">ATS Score</span>
+                  </div>
+                </div>
+                <span class="score-verdict" id="scoreVerdict"></span>
+              </div>
+            </div>
+
+            <!-- Keywords -->
+            <div class="card keyword-section" id="keywordsCard">
+              <div class="section-heading">
+                <span class="icon">🏷️</span>
+                <h3>Keyword Analysis</h3>
+              </div>
+              <div style="margin-bottom: 16px;">
+                <p class="keyword-group-title">✅ Matched Keywords</p>
+                <div class="keyword-tags" id="matchedKeywords"></div>
+              </div>
+              <div style="margin-bottom: 16px;">
+                <p class="keyword-group-title">❌ Missing Keywords</p>
+                <div class="keyword-tags" id="missingKeywords"></div>
+              </div>
+              <div>
+                <p class="keyword-group-title">⚠️ Partial Matches</p>
+                <div class="keyword-tags" id="partialKeywords"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Suggestions + Learning -->
+          <div>
+            <!-- AI Suggestions -->
+            <div class="card suggestions-section" id="suggestionsCard">
+              <div class="section-heading">
+                <span class="icon">💡</span>
+                <h3>AI Improvement Suggestions</h3>
+              </div>
+              <div id="suggestionsList"></div>
+            </div>
+
+            <!-- Learning Resources -->
+            <div class="card learning-section" id="learningCard">
+              <div class="section-heading">
+                <span class="icon">📚</span>
+                <h3>Skill Improvement Resources</h3>
+              </div>
+              <p style="font-size:0.85rem; color:var(--text-secondary); margin-bottom:14px;">
+                Curated resources to bridge gaps identified in your resume.
+              </p>
+              <div id="learningList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit to HR (optional) -->
+        <div class="card" style="margin-top: 24px; text-align: center;">
+          <div class="section-heading" style="justify-content: center;">
+            <span class="icon">📨</span>
+            <h3>Submit to HR</h3>
+          </div>
+          <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:16px;">
+            Optionally submit your resume and score to the HR/Recruiter dashboard for review.
+          </p>
+          <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+            <input type="text" class="form-input" id="applicantName" placeholder="Your Full Name"
+              style="max-width:250px;" />
+            <input type="email" class="form-input" id="applicantEmail" placeholder="Your Email"
+              style="max-width:250px;" />
+            <button class="btn btn-primary" onclick="submitToHR()">Submit Application</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       HR PAGE
+       ================================================================ -->
+  <section id="hr-page">
+    <!-- Navbar -->
+    <nav class="navbar">
+      <div class="navbar-inner">
+        <div class="navbar-brand" onclick="goHome()">
+          <span>🧠</span> Smart ATS
+        </div>
+        <div class="navbar-actions">
+          <span class="badge-role badge-hr">HR / Recruiter</span>
+          <button class="btn-icon" onclick="goHome()" title="Home">🏠</button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container">
+      <div class="page-header">
+        <h1 class="page-title">💼 Applicant Tracking System</h1>
+        <p class="page-desc">Post job requirements, review applicants, and manage your hiring pipeline.</p>
+      </div>
+
+      <!-- HR Tabs -->
+      <div class="tabs hr-tabs">
+        <button class="tab-btn active" data-tab="hr-dashboard" onclick="switchHrTab('hr-dashboard')">📋
+          Dashboard</button>
+        <button class="tab-btn" data-tab="hr-postjob" onclick="switchHrTab('hr-postjob')">➕ Post Job</button>
+        <button class="tab-btn" data-tab="hr-pipeline" onclick="switchHrTab('hr-pipeline')">🔀 Pipeline</button>
+        <button class="tab-btn" data-tab="hr-bulkscan" onclick="switchHrTab('hr-bulkscan')">🤖 Bulk Scan</button>
+      </div>
+
+      <!-- TAB: Dashboard -->
+      <div class="tab-content active" id="hr-dashboard">
+        <!-- Stats -->
+        <div class="stats-row" id="hrStats">
+          <div class="stat-card">
+            <div class="stat-value text-gradient" id="statTotalApplicants">0</div>
+            <div class="stat-label">Total Applicants</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" style="color:var(--accent-green)" id="statShortlisted">0</div>
+            <div class="stat-label">Shortlisted</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" style="color:var(--accent-amber)" id="statReviewed">0</div>
+            <div class="stat-label">Reviewed</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" style="color:var(--accent-blue)" id="statAvgScore">0</div>
+            <div class="stat-label">Avg Score</div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="applicant-controls">
+          <div class="search-input-wrapper">
+            <span class="search-icon">🔍</span>
+            <input type="text" class="search-input" id="applicantSearch" placeholder="Search applicants…"
+              oninput="renderApplicants()" />
+          </div>
+          <select class="filter-select" id="statusFilter" onchange="renderApplicants()">
+            <option value="all">All Status</option>
+            <option value="new">New</option>
+            <option value="reviewed">Reviewed</option>
+            <option value="shortlisted">Shortlisted</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <select class="filter-select" id="sortFilter" onchange="renderApplicants()">
+            <option value="score-desc">Score ↓</option>
+            <option value="score-asc">Score ↑</option>
+            <option value="name-asc">Name A-Z</option>
+            <option value="date-desc">Newest First</option>
+          </select>
+        </div>
+
+        <!-- Applicant List -->
+        <div class="applicant-list" id="applicantList">
+          <div class="empty-state" id="emptyApplicants">
+            <div class="empty-state-icon">📭</div>
+            <p class="empty-state-title">No applicants yet</p>
+            <p class="empty-state-text">Applicants will appear here after students submit their resumes through the
+              Student portal or you perform a Bulk Scan.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Post Job -->
+      <div class="tab-content" id="hr-postjob">
+        <div class="card">
+          <div class="section-heading">
+            <span class="icon">📝</span>
+            <h3>Post New Job Requirement</h3>
+          </div>
+          <div class="job-form-grid">
+            <div class="form-group">
+              <label class="form-label">Job Title</label>
+              <input type="text" class="form-input" id="hrJobTitle" placeholder="e.g. Senior Software Engineer" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Department</label>
+              <input type="text" class="form-input" id="hrDepartment" placeholder="e.g. Engineering" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Experience Required</label>
+              <input type="text" class="form-input" id="hrExperience" placeholder="e.g. 3-5 years" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Location</label>
+              <input type="text" class="form-input" id="hrLocation" placeholder="e.g. Bangalore / Remote" />
+            </div>
+            <div class="form-group job-form-full">
+              <label class="form-label">Job Description</label>
+              <textarea class="form-textarea" id="hrJobDesc" rows="5"
+                placeholder="Full job description with responsibilities and qualifications…"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Must-Have Skills (comma-separated)</label>
+              <input type="text" class="form-input" id="hrMustSkills"
+                placeholder="e.g. Python, Machine Learning, SQL" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nice-to-Have Skills (comma-separated)</label>
+              <input type="text" class="form-input" id="hrNiceSkills" placeholder="e.g. Docker, Kubernetes, AWS" />
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg" style="margin-top:16px; width:100%; justify-content:center;"
+            onclick="postJob()">📢 Post Job Requirement</button>
+        </div>
+
+        <!-- Posted Jobs -->
+        <div style="margin-top:24px;">
+          <div class="section-heading">
+            <span class="icon">📋</span>
+            <h3>Posted Jobs</h3>
+          </div>
+          <div id="postedJobsList"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Pipeline -->
+      <div class="tab-content" id="hr-pipeline">
+        <div class="section-heading">
+          <span class="icon">🔀</span>
+          <h3>Hiring Pipeline</h3>
+        </div>
+        <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:12px;">
+          Drag applicants between columns (or click to change status) to track your hiring process.
+        </p>
+        <div class="pipeline-board" id="pipelineBoard">
+          <div class="pipeline-column" data-status="new">
+            <div class="pipeline-title">📩 New <span class="pipeline-count" id="pipeNew">0</span></div>
+            <div class="pipeline-items" id="pipeNewItems"></div>
+          </div>
+          <div class="pipeline-column" data-status="reviewed">
+            <div class="pipeline-title">👁️ Reviewed <span class="pipeline-count" id="pipeReviewed">0</span></div>
+            <div class="pipeline-items" id="pipeReviewedItems"></div>
+          </div>
+          <div class="pipeline-column" data-status="shortlisted">
+            <div class="pipeline-title">⭐ Shortlisted <span class="pipeline-count" id="pipeShortlisted">0</span></div>
+            <div class="pipeline-items" id="pipeShortlistedItems"></div>
+          </div>
+          <div class="pipeline-column" data-status="rejected">
+            <div class="pipeline-title">🚫 Rejected <span class="pipeline-count" id="pipeRejected">0</span></div>
+            <div class="pipeline-items" id="pipeRejectedItems"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Bulk Scan -->
+      <div class="tab-content" id="hr-bulkscan">
+        <div class="card">
+          <div class="section-heading">
+            <span class="icon">🤖</span>
+            <h3>Bulk Resume Scan</h3>
+          </div>
+          <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:16px;">
+            Upload multiple resumes at once. The AI will evaluate each one against your posted job requirements
+            and rank all applicants.
+          </p>
+          <div class="form-group">
+            <label class="form-label">Select Job Posting to evaluate against</label>
+            <select class="form-select" id="bulkJobSelect">
+              <option value="">— Select a posted job —</option>
+            </select>
+          </div>
+          <div class="upload-zone" id="bulkUploadZone">
+            <span class="upload-icon">📁</span>
+            <p class="upload-text">Drop multiple resume files here</p>
+            <p class="upload-hint">PDF, DOCX, TXT • Up to 20 files at once</p>
+            <input type="file" class="upload-file-input" id="bulkFileInput" accept=".pdf,.docx,.doc,.txt" multiple />
+          </div>
+          <div id="bulkFileList" style="margin-top:16px;"></div>
+          <button class="btn btn-primary btn-lg" style="margin-top:16px; width:100%; justify-content:center;"
+            onclick="bulkScan()" id="bulkScanBtn">
+            🚀 Scan All Resumes
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       APPLICANT DETAIL MODAL
+       ================================================================ -->
+  <div class="modal-overlay" id="applicantModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalApplicantName">Applicant Name</h2>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:20px;">
+          <div class="stat-card" style="flex:1;min-width:100px;">
+            <div class="stat-value text-gradient" id="modalScore">—</div>
+            <div class="stat-label">ATS Score</div>
+          </div>
+          <div class="stat-card" style="flex:1;min-width:100px;">
+            <div class="stat-value" id="modalStatus" style="font-size:1rem;">—</div>
+            <div class="stat-label">Status</div>
+          </div>
+          <div class="stat-card" style="flex:1;min-width:100px;">
+            <div class="stat-value" id="modalRole" style="font-size:1rem;">—</div>
+            <div class="stat-label">Applied For</div>
+          </div>
+        </div>
+
+        <!-- Keywords in modal -->
+        <div class="section-heading">
+          <span class="icon">🏷️</span>
+          <h3>Keywords</h3>
+        </div>
+        <div style="margin-bottom:16px;">
+          <div class="keyword-tags" id="modalKeywords"></div>
+        </div>
+
+        <!-- Resume text -->
+        <div class="section-heading">
+          <span class="icon">📄</span>
+          <h3>Resume</h3>
+        </div>
+        <div class="resume-text-view" id="modalResumeText">Loading…</div>
+
+        <!-- Status actions -->
+        <div class="status-actions" id="modalStatusActions">
+          <button class="btn btn-sm btn-outline" onclick="updateApplicantStatus('reviewed')"
+            style="border-color:var(--accent-amber);color:var(--accent-amber);">👁️ Mark Reviewed</button>
+          <button class="btn btn-sm btn-outline" onclick="updateApplicantStatus('shortlisted')"
+            style="border-color:var(--accent-green);color:var(--accent-green);">⭐ Shortlist</button>
+          <button class="btn btn-sm btn-outline" onclick="updateApplicantStatus('rejected')"
+            style="border-color:var(--accent-red);color:var(--accent-red);">🚫 Reject</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js?v=7"></script>
+</body>
+
+</html>
